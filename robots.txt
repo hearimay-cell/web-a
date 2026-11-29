@@ -1,4 +1,4 @@
-# robots.txt for 자율과 자유 클리닉 (Autonomy & Freedom Clinic)
+# robots.txt for 해아림한의원 안양점 (https://hearimay.com)
 # Optimized for Google, Naver, and Generative AI Search Engines (GEO/AEO)
 
 User-agent: *
@@ -39,5 +39,5 @@ Allow: /
 User-agent: Cohere-ai
 Allow: /
 
-# Sitemap Location
+# Sitemap & RSS Locations
 Sitemap: https://hearimay.com/sitemap.xml

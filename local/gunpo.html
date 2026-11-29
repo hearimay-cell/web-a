@@ -35,48 +35,74 @@
 
   <!-- JSON-LD Structured Data for SEO -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "MedicalBusiness",
-    "name": "해아림한의원 안양점 (군포·산본 클리닉)",
-    "image": "https://hearimay.com/assets/director_yu.webp",
-    "url": "https://hearimay.com/local/gunpo.html",
-    "telephone": "031-382-8885",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "동안로 120 올림픽스포츠센터 3층 (호계동 1051)",
-      "addressLocality": "안양시 동안구",
-      "addressRegion": "경기도",
-      "postalCode": "14072",
-      "addressCountry": "KR"
+{
+  "@context": "https://schema.org",
+  "@type": "MedicalClinic",
+  "name": "해아림한의원 안양점",
+  "image": "https://hearimay.com/assets/director_yu.webp",
+  "url": "https://hearimay.com/local/gunpo.html",
+  "telephone": "031-382-8885",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "경기도 안양시 동안구 동안로 120, 309호 (범계역 3번 출구 인근)",
+    "addressLocality": "안양시 동안구",
+    "addressRegion": "경기도",
+    "postalCode": "14072",
+    "addressCountry": "KR"
+  },
+  "geo": {
+    "@type": "GeoCoordinates",
+    "latitude": 37.3898,
+    "longitude": 126.9508
+  },
+  "openingHoursSpecification": [
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Monday",
+        "Thursday"
+      ],
+      "opens": "09:00",
+      "closes": "19:00"
     },
-    "geo": {
-      "@type": "GeoCoordinates",
-      "latitude": 37.3898,
-      "longitude": 126.9508
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Tuesday",
+        "Wednesday",
+        "Friday"
+      ],
+      "opens": "09:00",
+      "closes": "18:00"
     },
-    "openingHoursSpecification": [
-      {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": ["Monday", "Thursday"],
-        "opens": "09:00",
-        "closes": "19:00"
-      },
-      {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": ["Tuesday", "Wednesday", "Friday"],
-        "opens": "09:00",
-        "closes": "18:00"
-      },
-      {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": "Saturday",
-        "opens": "09:00",
-        "closes": "15:00"
-      }
-    ],
-    "medicalSpecialty": ["Psychiatry", "Neurology", "InternalMedicine"]
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Saturday"
+      ],
+      "opens": "09:00",
+      "closes": "15:00"
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "PublicHolidays"
+      ],
+      "opens": "09:00",
+      "closes": "14:00"
+    }
+  ],
+  "medicalSpecialty": [
+    "Psychiatry",
+    "Neurology",
+    "InternalMedicine"
+  ],
+  "physician": {
+    "@type": "Physician",
+    "name": "유종민 원장",
+    "jobTitle": "대표원장 (한방내과 전문의 · 상담심리학 박사)"
   }
+}
   </script>
 
   <!-- Pretendard Font -->
@@ -201,6 +227,7 @@
           <a href="../index.html#specialty" class="hover:text-toss-black transition">9대 특화진료</a>
           <a href="../index.html#diagnosis" class="hover:text-toss-black transition">진단·검사안내</a>
           <a href="/column/" class="hover:text-toss-black transition font-semibold text-teal-700">치료칼럼</a>
+          <a href="/notice/" class="hover:text-toss-black transition">공지사항</a>
           <a href="../index.html#media" class="hover:text-toss-black transition">칼럼·영상</a>
           <a href="../index.html#contact" class="hover:text-toss-black transition">진료시간·오시는길</a>
         </nav>
@@ -707,8 +734,7 @@
                 </tr>
                 <tr>
                   <td class="py-2.5 font-bold bg-slate-50 border border-slate-200">점심시간</td>
-                  <td colspan="2" class="py-2.5 border border-slate-200">13:00 ~ 14:00</td>
-                  <td colspan="2" class="py-2.5 border border-slate-200 text-xs text-slate-400">점심시간 없이 연속 진료</td>
+                  <td colspan="4" class="py-2.5 border border-slate-200 text-xs text-teal-800 font-bold bg-teal-50/30">평일·토요일·공휴일 점심시간 없이 연속 진료</td>
                   <td class="py-2.5 bg-rose-50 text-rose-600 font-bold border border-slate-200">-</td>
                 </tr>
               </tbody>

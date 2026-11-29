@@ -35,48 +35,74 @@
 
   <!-- JSON-LD Structured Data for SEO -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "MedicalBusiness",
-    "name": "해아림한의원 안양점 (시흥 지역 클리닉)",
-    "image": "https://hearimay.com/assets/director_yu.webp",
-    "url": "https://hearimay.com/local/siheung.html",
-    "telephone": "031-382-8885",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "동안로 120 올림픽스포츠센터 3층 (호계동 1051)",
-      "addressLocality": "안양시 동안구",
-      "addressRegion": "경기도",
-      "postalCode": "14072",
-      "addressCountry": "KR"
+{
+  "@context": "https://schema.org",
+  "@type": "MedicalClinic",
+  "name": "해아림한의원 안양점",
+  "image": "https://hearimay.com/assets/director_yu.webp",
+  "url": "https://hearimay.com/local/siheung.html",
+  "telephone": "031-382-8885",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "경기도 안양시 동안구 동안로 120, 309호 (범계역 3번 출구 인근)",
+    "addressLocality": "안양시 동안구",
+    "addressRegion": "경기도",
+    "postalCode": "14072",
+    "addressCountry": "KR"
+  },
+  "geo": {
+    "@type": "GeoCoordinates",
+    "latitude": 37.3898,
+    "longitude": 126.9508
+  },
+  "openingHoursSpecification": [
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Monday",
+        "Thursday"
+      ],
+      "opens": "09:00",
+      "closes": "19:00"
     },
-    "geo": {
-      "@type": "GeoCoordinates",
-      "latitude": 37.3898,
-      "longitude": 126.9508
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Tuesday",
+        "Wednesday",
+        "Friday"
+      ],
+      "opens": "09:00",
+      "closes": "18:00"
     },
-    "openingHoursSpecification": [
-      {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": ["Monday", "Thursday"],
-        "opens": "09:00",
-        "closes": "19:00"
-      },
-      {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": ["Tuesday", "Wednesday", "Friday"],
-        "opens": "09:00",
-        "closes": "18:00"
-      },
-      {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": "Saturday",
-        "opens": "09:00",
-        "closes": "15:00"
-      }
-    ],
-    "medicalSpecialty": ["Psychiatry", "Neurology", "InternalMedicine"]
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Saturday"
+      ],
+      "opens": "09:00",
+      "closes": "15:00"
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "PublicHolidays"
+      ],
+      "opens": "09:00",
+      "closes": "14:00"
+    }
+  ],
+  "medicalSpecialty": [
+    "Psychiatry",
+    "Neurology",
+    "InternalMedicine"
+  ],
+  "physician": {
+    "@type": "Physician",
+    "name": "유종민 원장",
+    "jobTitle": "대표원장 (한방내과 전문의 · 상담심리학 박사)"
   }
+}
   </script>
 
   <!-- Pretendard Font -->
@@ -508,12 +534,16 @@
               <span class="font-bold text-slate-800">토요일</span>
               <span class="font-extrabold text-slate-900">09:00 ~ 15:00 <span class="text-xs font-normal text-slate-500">(점심시간 없음)</span></span>
             </div>
+            <div class="flex items-center justify-between py-2 border-b border-slate-100">
+              <span class="font-bold text-slate-800">공휴일</span>
+              <span class="font-extrabold text-slate-900">09:00 ~ 14:00 <span class="text-xs font-normal text-slate-500">(점심시간 없음)</span></span>
+            </div>
             <div class="flex items-center justify-between py-2 text-slate-500">
               <span>점심시간</span>
-              <span>13:00 ~ 14:00 (월~금)</span>
+              <span class="font-bold text-teal-700">평일·토요일·공휴일 점심시간 없이 연속 진료</span>
             </div>
             <div class="pt-2 text-center text-xs text-rose-500 font-semibold">
-              * 일요일은 휴진입니다. (공휴일 진료 시 별도 공지)
+              * 매주 일요일은 정기 휴진입니다.
             </div>
           </div>
 

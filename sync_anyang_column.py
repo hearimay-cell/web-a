@@ -651,13 +651,47 @@ def build_column_page(data, report):
     rel_path = f"column/{filename}"
     canonical_url = f"{SITE_DOMAIN}/{rel_path}"
 
-    schema_obj = report.get("schema_ldjson") or {
+    keywords_val = (report.get("schema_ldjson") or {}).get("keywords") or data["category"]
+    schema_obj = {
         "@context": "https://schema.org",
-        "@type": "MedicalWebPage",
-        "headline": data["title"],
-        "datePublished": today,
-        "author": {"@type": "Person", "name": "유종민 원장"},
-        "url": canonical_url,
+        "@graph": [
+            {
+                "@type": ["Article", "MedicalWebPage"],
+                "@id": f"{canonical_url}#article",
+                "headline": data["title"],
+                "name": data["title"],
+                "description": data["meta_description"],
+                "url": canonical_url,
+                "mainEntityOfPage": canonical_url,
+                "image": f"{SITE_DOMAIN}/assets/hero_bg.webp",
+                "datePublished": today,
+                "dateModified": today,
+                "articleSection": data["category"],
+                "keywords": keywords_val,
+                "inLanguage": "ko-KR",
+                "author": {
+                    "@type": "Physician",
+                    "@id": f"{SITE_DOMAIN}/#physician",
+                    "name": "유종민 원장",
+                    "jobTitle": "대표원장 (한방내과 전문의 · 상담심리학 박사)",
+                },
+                "publisher": {
+                    "@type": "MedicalClinic",
+                    "@id": f"{SITE_DOMAIN}/#clinic",
+                    "name": "해아림한의원 안양점",
+                    "url": f"{SITE_DOMAIN}/",
+                    "telephone": "031-382-8885",
+                    "address": {
+                        "@type": "PostalAddress",
+                        "streetAddress": "경기도 안양시 동안구 동안로 120, 309호 (범계역 3번 출구 인근)",
+                        "addressLocality": "안양시 동안구",
+                        "addressRegion": "경기도",
+                        "postalCode": "14072",
+                        "addressCountry": "KR",
+                    },
+                },
+            }
+        ],
     }
 
     with open(TEMPLATE_PATH, "r", encoding="utf-8") as f:

@@ -167,14 +167,20 @@ class PostOptimizer:
 
         report["schema_ldjson"] = {
             "@context": "https://schema.org",
-            "@type": "BlogPosting",
+            "@type": "Article",
             "headline": title,
             "description": content[:150].replace("\n", " ") + "...",
             "author": {
-                "@type": "MedicalClinic",
-                "name": "자율과 자유 클리닉"
+                "@type": "Physician",
+                "name": "유종민 원장",
+                "jobTitle": "대표원장 (한방내과 전문의 · 상담심리학 박사)"
             },
-            "keywords": ", ".join(matched_content_entities[:6]) if matched_content_entities else "자율신경, 클리닉"
+            "publisher": {
+                "@type": "MedicalClinic",
+                "name": "해아림한의원 안양점",
+                "url": "https://hearimay.com/"
+            },
+            "keywords": ", ".join(matched_content_entities[:6]) if matched_content_entities else "자율신경, 해아림한의원 안양점"
         }
 
         return report

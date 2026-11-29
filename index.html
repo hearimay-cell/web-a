@@ -80,6 +80,119 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
+  <!-- Schema.org Structured Data (MedicalClinic + Physician + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "MedicalClinic",
+        "@id": "https://hearimay.com/#clinic",
+        "name": "해아림한의원 안양점",
+        "url": "https://hearimay.com/",
+        "image": "https://hearimay.com/assets/hero_bg.webp",
+        "telephone": "031-382-8885",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "경기도 안양시 동안구 동안로 120, 309호 (범계역 3번 출구 인근)",
+          "addressLocality": "안양시 동안구",
+          "addressRegion": "경기도",
+          "postalCode": "14072",
+          "addressCountry": "KR"
+        },
+        "geo": {
+          "@type": "GeoCoordinates",
+          "latitude": 37.3898,
+          "longitude": 126.9508
+        },
+        "openingHoursSpecification": [
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday", "Thursday"],
+            "opens": "09:00",
+            "closes": "19:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Tuesday", "Wednesday", "Friday"],
+            "opens": "09:00",
+            "closes": "18:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Saturday"],
+            "opens": "09:00",
+            "closes": "15:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["PublicHolidays"],
+            "opens": "09:00",
+            "closes": "14:00"
+          }
+        ]
+      },
+      {
+        "@type": "Physician",
+        "@id": "https://hearimay.com/#physician",
+        "name": "유종민 원장",
+        "jobTitle": "대표원장 (한방내과 전문의 · 상담심리학 박사)",
+        "description": "경희대학교 한의학과 졸업, 경희의료원 한방내과 전문의, 한국상담대학원대학교 상담심리학 박사(Ph.D.), 임상심리사 1급",
+        "image": "https://hearimay.com/assets/director_yu.webp",
+        "worksFor": {
+          "@id": "https://hearimay.com/#clinic"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://hearimay.com/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "해아림한의원 안양점의 진료시간과 점심시간, 공휴일·일요일 휴진 기준은 어떻게 되나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "월·목요일(야간진료)은 09:00~19:00, 화·수·금요일은 09:00~18:00, 토요일은 09:00~15:00, 공휴일은 09:00~14:00까지 진료합니다. 평일·토요일·공휴일 모두 점심시간 없이 연속 진료를 운영하며, 매주 일요일은 정기 휴진입니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "초진 내원 시 검사 및 상담은 얼마나 소요되며 예약이 필요한가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "대기 시간을 줄이고 1:1 심층 상담을 진행하기 위해 사전 예약제로 운영합니다. 초진 시 기초 문항지 작성, 필요에 따른 기능·심리 검사(HRV·뇌파 등 보조 검사), 대표원장 심층 상담까지 총 1시간~1시간 30분 정도 여유를 두고 내원하시는 것을 권장합니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "대표원장님의 전문 분야와 진료 방식이 궁금합니다.",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "유종민 대표원장은 한방내과 전문의이자 상담심리학 박사(Ph.D.), 임상심리사 1급 자격을 보유하고 있습니다. 자율신경실조증, 공황·불안장애, 불면증, 어지럼증, 소아·청소년 틱장애 및 ADHD 등에 대해 증상 양상 평가와 생리적·심리적 요인 탐색, 한의학적 변증을 거쳐 개인별 진료 계획을 안내합니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "기존에 복용 중인 양약(수면제·정신건강의학과 약물 등)이 있어도 내원 상담이 가능한가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "네, 기존 약물을 복용 중인 경우에도 진료 및 상담이 가능합니다. 다만 복용 중인 약물은 임의로 중단하거나 용량을 변경하면 증상이 악화될 수 있으므로 반드시 처방 의료진과 상의해야 하며, 내원 시 복용 중인 약물 정보를 알려주시면 안전하게 병행 가능한 범위에서 진료 계획을 안내합니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "해아림한의원 안양점 위치와 주차 안내를 알고 싶습니다.",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "경기도 안양시 동안구 동안로 120, 309호(올림픽스포츠센터 3층)에 위치하며, 지하철 4호선 범계역 3번 출구에서 도보 약 1분(15m) 거리입니다. 자차 이용 시 건물 지하 자주식 주차장을 이용하실 수 있으며 진료 시 1시간 무료 주차가 지원됩니다."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
   <style>
     body {
       font-family: 'Pretendard', sans-serif;
@@ -180,8 +293,8 @@
           <a href="#doctor" class="hover:text-toss-black transition">약력·치료철학</a>
           <a href="#diagnosis" class="hover:text-toss-black transition">진단·검사안내</a>
           <a href="/column/" class="hover:text-toss-black transition font-semibold text-teal-700">치료칼럼</a>
+          <a href="/notice/" class="hover:text-toss-black transition">공지사항</a>
           <a href="#media" class="hover:text-toss-black transition">칼럼·영상</a>
-          <a href="#local-clinics" class="hover:text-toss-black transition">지역별 안내</a>
           <a href="#contact" class="hover:text-toss-black transition">진료시간·오시는길</a>
         </nav>
 
@@ -294,6 +407,8 @@
           class="text-base font-semibold text-slate-800 hover:text-teal-700">6단계 정밀 진단·검사</a>
         <a href="/column/"
           class="text-base font-bold text-teal-700 hover:text-teal-800">치료칼럼</a>
+        <a href="/notice/"
+          class="text-base font-semibold text-slate-800 hover:text-teal-700">공지사항</a>
         <a href="#media" onclick="toggleMobileMenu()"
           class="text-base font-semibold text-slate-800 hover:text-teal-700">미디어 & 칼럼</a>
         <a href="#local-clinics" onclick="toggleMobileMenu()"
@@ -1241,7 +1356,7 @@
                 <i data-lucide="clock" class="w-6 h-6 sm:w-7 sm:h-7 text-teal-700"></i>
                 <span>진료시간표</span>
               </h3>
-              <p class="text-xs sm:text-sm text-slate-500">바쁜 직장인과 학생을 위해 매주 월·목 저녁 7시까지 야간진료를 운영합니다.</p>
+              <p class="text-xs sm:text-sm text-slate-500">평일·토요일·공휴일 모두 점심시간 없이 연속 진료하며, 매주 월·목 저녁 7시까지 야간진료를 운영합니다.</p>
             </div>
 
             <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-soft-sm">
@@ -1260,29 +1375,19 @@
                 </thead>
                 <tbody class="divide-y divide-slate-200 text-slate-700">
                   <tr>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 font-bold bg-slate-50/80 border border-slate-200 text-slate-800">오전 진료</td>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-semibold">09:00 ~ 13:00</td>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-semibold">09:00 ~ 13:00</td>
+                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 font-bold bg-slate-50/80 border border-slate-200 text-slate-800">진료시간</td>
+                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-extrabold text-teal-700 bg-teal-50/40">09:00 ~ 19:00</td>
+                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-semibold">09:00 ~ 18:00</td>
                     <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-semibold">09:00 ~ 15:00</td>
                     <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-semibold">09:00 ~ 14:00</td>
-                    <td rowspan="3" class="py-3.5 sm:py-4 px-2 sm:px-4 bg-rose-50 text-rose-600 font-black text-base sm:text-lg border border-slate-200">
-                      휴진
+                    <td rowspan="2" class="py-3.5 sm:py-4 px-2 sm:px-4 bg-rose-50 text-rose-600 font-black text-base sm:text-lg border border-slate-200">
+                      정기 휴진
                     </td>
-                  </tr>
-                  <tr>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 font-bold bg-slate-50/80 border border-slate-200 text-slate-800">오후 진료</td>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-extrabold text-teal-700 bg-teal-50/40">
-                      14:00 ~ 19:00
-                    </td>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-semibold">14:00 ~ 18:00</td>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-bold text-slate-800">~ 15:00 마감</td>
-                    <td class="py-3.5 sm:py-4 px-2 sm:px-4 border border-slate-200 font-bold text-slate-800">~ 14:00 마감</td>
                   </tr>
                   <tr class="bg-slate-50/50 text-xs sm:text-sm text-slate-600">
                     <td class="py-3 sm:py-3.5 px-2 sm:px-4 font-bold border border-slate-200 text-slate-700">점심시간</td>
-                    <td colspan="2" class="py-3 sm:py-3.5 px-2 sm:px-4 border border-slate-200 font-medium">13:00 ~ 14:00 (월~금)</td>
-                    <td colspan="2" class="py-3 sm:py-3.5 px-2 sm:px-4 border border-slate-200 text-teal-800 font-bold bg-teal-50/30">
-                      점심시간 없이 연속 진료
+                    <td colspan="4" class="py-3 sm:py-3.5 px-2 sm:px-4 border border-slate-200 text-teal-800 font-bold bg-teal-50/30">
+                      평일 · 토요일 · 공휴일 점심시간 없이 연속 진료
                     </td>
                   </tr>
                 </tbody>
@@ -1322,6 +1427,69 @@
           </div>
         </div>
 
+      </div>
+    </section>
+
+    <!-- ==================== FAQ SECTION (Synced 100% with FAQPage JSON-LD) ==================== -->
+    <section id="faq" class="py-20 sm:py-28 bg-toss-bg border-t border-slate-200/70">
+      <div class="max-w-4xl mx-auto px-5 sm:px-8">
+        <div class="text-center space-y-3 mb-12">
+          <span class="text-teal-700 font-bold tracking-tight text-xs uppercase bg-white px-3 py-1.5 rounded-lg border border-slate-200/60 shadow-soft-sm inline-block">FAQ</span>
+          <h2 class="text-2xl sm:text-4xl font-black text-toss-black tracking-tight">자주 묻는 질문</h2>
+          <p class="text-slate-500 text-sm sm:text-base">해아림한의원 안양점 내원 전 가장 많이 문의하시는 내용을 정리했습니다.</p>
+        </div>
+
+        <div class="space-y-3.5">
+          <details class="group bg-white rounded-2xl border border-slate-200/80 shadow-soft-sm overflow-hidden" open>
+            <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer font-extrabold text-sm sm:text-base text-slate-900 list-none select-none hover:text-teal-700 transition">
+              <span>Q. 해아림한의원 안양점의 진료시간과 점심시간, 공휴일·일요일 휴진 기준은 어떻게 되나요?</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 text-teal-700 shrink-0 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-sm sm:text-[15px] text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/40">
+              월·목요일(야간진료)은 09:00~19:00, 화·수·금요일은 09:00~18:00, 토요일은 09:00~15:00, 공휴일은 09:00~14:00까지 진료합니다. 평일·토요일·공휴일 모두 점심시간 없이 연속 진료를 운영하며, 매주 일요일은 정기 휴진입니다.
+            </div>
+          </details>
+
+          <details class="group bg-white rounded-2xl border border-slate-200/80 shadow-soft-sm overflow-hidden">
+            <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer font-extrabold text-sm sm:text-base text-slate-900 list-none select-none hover:text-teal-700 transition">
+              <span>Q. 초진 내원 시 검사 및 상담은 얼마나 소요되며 예약이 필요한가요?</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 text-teal-700 shrink-0 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-sm sm:text-[15px] text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/40">
+              대기 시간을 줄이고 1:1 심층 상담을 진행하기 위해 사전 예약제로 운영합니다. 초진 시 기초 문항지 작성, 필요에 따른 기능·심리 검사(HRV·뇌파 등 보조 검사), 대표원장 심층 상담까지 총 1시간~1시간 30분 정도 여유를 두고 내원하시는 것을 권장합니다.
+            </div>
+          </details>
+
+          <details class="group bg-white rounded-2xl border border-slate-200/80 shadow-soft-sm overflow-hidden">
+            <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer font-extrabold text-sm sm:text-base text-slate-900 list-none select-none hover:text-teal-700 transition">
+              <span>Q. 대표원장님의 전문 분야와 진료 방식이 궁금합니다.</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 text-teal-700 shrink-0 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-sm sm:text-[15px] text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/40">
+              유종민 대표원장은 한방내과 전문의이자 상담심리학 박사(Ph.D.), 임상심리사 1급 자격을 보유하고 있습니다. 자율신경실조증, 공황·불안장애, 불면증, 어지럼증, 소아·청소년 틱장애 및 ADHD 등에 대해 증상 양상 평가와 생리적·심리적 요인 탐색, 한의학적 변증을 거쳐 개인별 진료 계획을 안내합니다.
+            </div>
+          </details>
+
+          <details class="group bg-white rounded-2xl border border-slate-200/80 shadow-soft-sm overflow-hidden">
+            <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer font-extrabold text-sm sm:text-base text-slate-900 list-none select-none hover:text-teal-700 transition">
+              <span>Q. 기존에 복용 중인 양약(수면제·정신건강의학과 약물 등)이 있어도 내원 상담이 가능한가요?</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 text-teal-700 shrink-0 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-sm sm:text-[15px] text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/40">
+              네, 기존 약물을 복용 중인 경우에도 진료 및 상담이 가능합니다. 다만 복용 중인 약물은 임의로 중단하거나 용량을 변경하면 증상이 악화될 수 있으므로 반드시 처방 의료진과 상의해야 하며, 내원 시 복용 중인 약물 정보를 알려주시면 안전하게 병행 가능한 범위에서 진료 계획을 안내합니다.
+            </div>
+          </details>
+
+          <details class="group bg-white rounded-2xl border border-slate-200/80 shadow-soft-sm overflow-hidden">
+            <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer font-extrabold text-sm sm:text-base text-slate-900 list-none select-none hover:text-teal-700 transition">
+              <span>Q. 해아림한의원 안양점 위치와 주차 안내를 알고 싶습니다.</span>
+              <i data-lucide="chevron-down" class="w-5 h-5 text-teal-700 shrink-0 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-sm sm:text-[15px] text-slate-600 leading-relaxed border-t border-slate-100 bg-slate-50/40">
+              경기도 안양시 동안구 동안로 120, 309호(올림픽스포츠센터 3층)에 위치하며, 지하철 4호선 범계역 3번 출구에서 도보 약 1분(15m) 거리입니다. 자차 이용 시 건물 지하 자주식 주차장을 이용하실 수 있으며 진료 시 1시간 무료 주차가 지원됩니다.
+            </div>
+          </details>
+        </div>
       </div>
     </section>
 
@@ -1833,9 +2001,10 @@
               </h4>
               <ul class="space-y-2 text-slate-600">
                 <li><a href="/column/" class="hover:text-teal-700 transition block font-bold text-teal-700">치료칼럼</a></li>
+                <li><a href="/notice/" class="hover:text-teal-700 transition block font-semibold">공지사항</a></li>
                 <li><a href="#media" class="hover:text-teal-700 transition block">언론보도·칼럼</a></li>
                 <li><a href="https://www.youtube.com/@healimtv" target="_blank" rel="noopener noreferrer" class="hover:text-teal-700 transition block">영상</a></li>
-                <li><a href="#media" class="hover:text-teal-700 transition block">공지사항</a></li>
+                <li><a href="#faq" class="hover:text-teal-700 transition block">자주 묻는 질문</a></li>
                 <li><a href="https://pf.kakao.com/_FspIX" target="_blank" rel="noopener noreferrer" class="hover:text-teal-700 transition block font-bold text-amber-600">온라인 상담</a></li>
               </ul>
             </div>
@@ -1883,6 +2052,7 @@
 
         <div class="flex flex-wrap gap-4 sm:gap-5 text-slate-400 items-center text-xs">
           <a href="/column/" class="hover:text-white transition font-semibold text-teal-300">치료칼럼</a>
+          <a href="/notice/" class="hover:text-white transition">공지사항</a>
           <a href="/dizziness/" class="hover:text-white transition">어지럼증</a>
           <a href="/panic-disorder/" class="hover:text-white transition">공황장애</a>
           <a href="/tic-disorder/" class="hover:text-white transition">틱장애</a>
@@ -1899,33 +2069,35 @@
       </div>
 
       <!-- Regional SEO Internal Links -->
-      <div class="pt-6 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-2 text-slate-400 text-xs">
-        <span class="text-slate-300 font-bold">지역별 맞춤 클리닉:</span>
-        <a href="local/anyang.html" class="hover:text-white transition">안양 자율신경·두뇌클리닉</a>
-        <span class="text-slate-700">|</span>
-        <a href="local/pyeongchon.html" class="hover:text-white transition">평촌 자율신경·두뇌클리닉</a>
-        <span class="text-slate-700">|</span>
-        <a href="local/beomgye.html" class="hover:text-white transition">범계 자율신경·두뇌클리닉</a>
-        <span class="text-slate-700">|</span>
-        <a href="local/gunpo.html" class="hover:text-white transition">군포·산본 자율신경·두뇌클리닉</a>
-        <span class="text-slate-700">|</span>
-        <a href="local/uiwang.html" class="hover:text-white transition">의왕 자율신경·두뇌클리닉</a>
-        <span class="text-slate-700">|</span>
-        <a href="local/gwacheon.html" class="hover:text-white transition">과천 자율신경·두뇌클리닉</a>
-        <span class="text-slate-700">|</span>
-        <a href="local/siheung.html" class="hover:text-white transition">시흥 자율신경·두뇌클리닉</a>
+      <div class="pt-6 border-t border-white/10 flex flex-wrap items-center gap-x-3 gap-y-2 text-slate-400 text-xs">
+        <span class="text-slate-300 font-bold">진료 권역 안내:</span>
+        <a href="/local/anyang.html" class="hover:text-white transition">안양</a>
+        <span class="text-slate-700">·</span>
+        <a href="/local/pyeongchon.html" class="hover:text-white transition">평촌</a>
+        <span class="text-slate-700">·</span>
+        <a href="/local/beomgye.html" class="hover:text-white transition">범계</a>
+        <span class="text-slate-700">·</span>
+        <a href="/local/gunpo.html" class="hover:text-white transition">군포(산본)</a>
+        <span class="text-slate-700">·</span>
+        <a href="/local/uiwang.html" class="hover:text-white transition">의왕(인덕원)</a>
+        <span class="text-slate-700">·</span>
+        <a href="/local/gwacheon.html" class="hover:text-white transition">과천</a>
+        <span class="text-slate-700">·</span>
+        <a href="/local/siheung.html" class="hover:text-white transition">시흥</a>
+        <span class="text-slate-700">·</span>
+        <a href="#local-clinics" class="hover:text-white transition">광명 · 안산</a>
       </div>
 
       <div class="grid md:grid-cols-2 gap-4 leading-relaxed pt-2">
         <div>
-          <p>상호명: 해아림한의원 안양점 | 대표원장: 유종민 | 사업자등록번호: 601-05-98675</p>
-          <p>주소: 경기도 안양시 동안구 동안로 120, 309호 (범계역 3번 출구 앞 15m, 올림픽스포츠센터 3층)</p>
-          <p>본원은 상담심리학 박사이자 한방내과 전문의의 두뇌·신체·심리 통합 진료를 제공합니다.</p>
+          <p>상호명: 해아림한의원 안양점 | 대표원장: 유종민 (한방내과 전문의 · 상담심리학 박사) | 사업자등록번호: 601-05-98675</p>
+          <p>주소: 경기도 안양시 동안구 동안로 120, 309호 (범계역 3번 출구 인근, 올림픽스포츠센터 3층)</p>
+          <p>본원은 한방내과 전문의 · 상담심리학 박사의 신체·뇌신경·심리 통합 진료를 제공합니다.</p>
         </div>
         <div class="md:text-right">
           <p>대표전화: <a href="tel:031-382-8885"
               class="font-bold text-white hover:text-emerald-400 underline transition">031-382-8885</a></p>
-          <p>진료시간: 월·목(야간) 09:00~19:00 / 화·수·금 09:00~18:00 / 토 09:00~15:00 / 공휴일 09:00~14:00 (일요일 휴진)</p>
+          <p>진료시간: 월·목(야간) 09:00~19:00 / 화·수·금 09:00~18:00 / 토 09:00~15:00 / 공휴일 09:00~14:00 (점심시간 없이 연속 진료 · 매주 일요일 휴진)</p>
           <p class="mt-2 text-slate-500">© 2026 Healim Korean Medicine Clinic Anyang-Pyeongchon. All rights reserved.</p>
         </div>
       </div>

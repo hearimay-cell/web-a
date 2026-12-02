@@ -3,17 +3,21 @@ import re
 import json
 import time
 import datetime
-from email.utils import format_datetime
+import xml.etree.ElementTree as ET
+from email.utils import format_datetime, parsedate_to_datetime
 from xml.sax.saxutils import escape as xml_escape
 import requests
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin, urlparse, parse_qs, urlencode, urlunparse
+from urllib.parse import urlparse, parse_qs
 from google import genai
 from auto_post_optimizer import PostOptimizer
 
 # ================= 설정 구간 =================
-SOURCE_URL = "https://www.healim.com/column_news"
-TARGET_BRANCH_KEYWORDS = ["안양", "안양점", "안양지점", "유종민"]
+NAVER_BLOG_ID = "iakidi6604"
+SOURCE_RSS_URL = f"https://rss.blog.naver.com/{NAVER_BLOG_ID}.xml"
+MOBILE_POST_URL_TEMPLATE = f"https://m.blog.naver.com/{NAVER_BLOG_ID}/{{log_no}}"
+MIN_PUBLISH_DATE = "2026-11-30"  # 2026-11-30 이후 작성된 글만 처리 (11/30, 12/01 포함)
+MAX_POSTS_PER_RUN = 3
 SITE_DOMAIN = "https://hearimay.com"
 
 COLUMN_DIR = "column"
@@ -23,17 +27,30 @@ INDEX_PATH = "column/index.html"
 SITEMAP_PATH = "sitemap.xml"
 RSS_PATH = "rss.xml"
 
-# Gemini API 클라이언트 (환경변수 GEMINI_API_KEY 사용)
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+# Gemini API 클라이언트 (환경변수 GEMINI_API_KEY 사용, 지연 초기화 지원)
+_GENAI_CLIENT = None
 optimizer = PostOptimizer()
 _CACHED_CANDIDATE_MODELS = None
 DEFAULT_MAX_OUTPUT_TOKENS = 8192
+KST = datetime.timezone(datetime.timedelta(hours=9))
 # ============================================
 
-# 제외할 특정 모델명
+# 제외할 특정 모델명 및 접두사 (404 오류 발생 gemini-2.5-pro 제거)
 EXCLUDED_EXACT_MODELS = {
-    "gemini-2.5-flash",
+    "gemini-2.5-pro",
 }
+
+EXCLUDED_MODEL_PREFIXES = (
+    "gemini-2.5-pro",
+)
+
+# 모델 목록 조회 실패 시 사용할 최신 Flash 안전 폴백 목록
+DEFAULT_FLASH_FALLBACK_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+]
 
 # 텍스트/JSON 생성에 부적합한 특수 모달리티·전용 모델 제외 키워드
 EXCLUDED_MODEL_KEYWORDS = (
@@ -89,6 +106,17 @@ REQUIRED_EDITORIAL_COMPONENTS = (
 )
 
 
+def get_genai_client():
+    """환경변수 GEMINI_API_KEY 기반 Gemini 클라이언트 지연 초기화"""
+    global _GENAI_CLIENT
+    if _GENAI_CLIENT is None:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY 환경변수가 설정되어 있지 않습니다.")
+        _GENAI_CLIENT = genai.Client(api_key=api_key)
+    return _GENAI_CLIENT
+
+
 def _model_rank(model_name: str):
     """동일 계열 내에서 최신 안정 모델이 높은 우선순위를 갖도록 정렬 키 생성"""
     short = model_name.removeprefix("models/").lower()
@@ -96,7 +124,7 @@ def _model_rank(model_name: str):
     major = int(m.group(1)) if m else 0
     minor = int(m.group(2)) if (m and m.group(2)) else 0
 
-    is_latest_alias = 1 if short in ("gemini-pro-latest", "gemini-flash-latest") else 0
+    is_latest_alias = 1 if short == "gemini-flash-latest" else 0
     not_lite = 0 if "lite" in short else 1
     if "exp" in short:
         stability = 0
@@ -110,51 +138,51 @@ def _model_rank(model_name: str):
 
 
 def get_available_models():
-    """현재 API 키로 generateContent가 가능한 모델을 조회해 Pro 우선 -> 최신 Flash 순으로 정렬"""
+    """현재 API 키로 generateContent가 가능한 최신 Flash 모델을 조회·정렬 (404 발생 gemini-2.5-pro 제외)"""
     global _CACHED_CANDIDATE_MODELS
     if _CACHED_CANDIDATE_MODELS is not None:
         return _CACHED_CANDIDATE_MODELS
 
-    pro_candidates = []
     flash_candidates = []
     other_candidates = []
 
-    for model in client.models.list():
-        raw_name = getattr(model, "name", "") or ""
-        short = raw_name.removeprefix("models/")
-        short_lower = short.lower()
+    try:
+        genai_client = get_genai_client()
+        for model in genai_client.models.list():
+            raw_name = getattr(model, "name", "") or ""
+            short = raw_name.removeprefix("models/")
+            short_lower = short.lower()
 
-        # generateContent 지원 여부 확인 (google-genai SDK: supported_actions)
-        actions = getattr(model, "supported_actions", None) or []
-        if actions and "generateContent" not in actions:
-            continue
+            # generateContent 지원 여부 확인 (google-genai SDK: supported_actions)
+            actions = getattr(model, "supported_actions", None) or []
+            if actions and "generateContent" not in actions:
+                continue
 
-        if not short_lower.startswith("gemini-"):
-            continue
-        if short_lower in EXCLUDED_EXACT_MODELS:
-            continue
-        if any(ex in short_lower for ex in EXCLUDED_MODEL_KEYWORDS):
-            continue
+            if not short_lower.startswith("gemini-"):
+                continue
+            if short_lower in EXCLUDED_EXACT_MODELS:
+                continue
+            if any(short_lower.startswith(prefix) for prefix in EXCLUDED_MODEL_PREFIXES):
+                continue
+            if any(ex in short_lower for ex in EXCLUDED_MODEL_KEYWORDS):
+                continue
 
-        if "pro" in short_lower:
-            pro_candidates.append(short)
-        elif "flash" in short_lower:
-            flash_candidates.append(short)
-        else:
-            other_candidates.append(short)
+            if "flash" in short_lower:
+                flash_candidates.append(short)
+            elif "pro" not in short_lower:
+                other_candidates.append(short)
+    except Exception as e:
+        print(f"[모델 자동 조회 경고] 모델 목록 조회 실패({e}) -> 기본 Flash 폴백 목록을 사용합니다.")
+        _CACHED_CANDIDATE_MODELS = list(DEFAULT_FLASH_FALLBACK_MODELS)
+        return _CACHED_CANDIDATE_MODELS
 
-    pro_sorted = sorted(set(pro_candidates), key=_model_rank, reverse=True)
     flash_sorted = sorted(set(flash_candidates), key=_model_rank, reverse=True)
-    candidates = pro_sorted + flash_sorted
+    candidates = flash_sorted
     if not candidates:
         candidates = sorted(set(other_candidates), key=_model_rank, reverse=True)
-
     if not candidates:
-        raise RuntimeError(
-            "현재 GEMINI_API_KEY로 generateContent를 지원하는 Gemini 모델을 찾을 수 없습니다."
-        )
+        candidates = list(DEFAULT_FLASH_FALLBACK_MODELS)
 
-    print(f"[모델 자동 조회] Pro 후보: {pro_sorted}")
     print(f"[모델 자동 조회] Flash 후보: {flash_sorted}")
     print(f"[모델 자동 선택] 최종 순회 우선순위: {candidates}")
     _CACHED_CANDIDATE_MODELS = candidates
@@ -174,14 +202,15 @@ def _parse_json_response(raw_text: str) -> dict:
 
 
 def call_gemini_json(prompt: str, step_label: str, max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS):
-    """Pro 우선 -> 최신 Flash 순으로 순회 호출하며 404/429/503 등 오류 시 2초 대기 후 자동 폴백"""
+    """최신 Flash 모델 우선순위로 순회 호출하며 404/429/503 등 오류 시 2초 대기 후 자동 폴백"""
+    genai_client = get_genai_client()
     candidate_models = get_available_models()
     last_error = None
 
     for idx, model_name in enumerate(candidate_models):
         try:
             print(f"[{step_label}] 모델 호출 시도 ({idx + 1}/{len(candidate_models)}): {model_name}")
-            response = client.models.generate_content(
+            response = genai_client.models.generate_content(
                 model=model_name,
                 contents=prompt,
                 config={
@@ -377,80 +406,555 @@ REQUEST_HEADERS = {
     )
 }
 
+MOBILE_REQUEST_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+        "AppleWebKit/605.1.15 (KHTML, like Gecko) "
+        "Version/17.0 Mobile/15E148 Safari/604.1"
+    ),
+    "Referer": f"https://m.blog.naver.com/{NAVER_BLOG_ID}",
+}
 
-def normalize_post_url(url):
-    """KBoard 게시글 URL에서 변동 파라미터(pageid)를 제거해 uid 기준 고유 URL로 정규화"""
-    parsed = urlparse(url)
+# 비칼럼(휴진·진료시간 공지·이벤트·일상글) 판별용 키워드
+NON_COLUMN_CATEGORY_KEYWORDS = (
+    "공지",
+    "공지사항",
+    "휴진",
+    "이벤트",
+    "일상",
+    "소식",
+    "원내소식",
+    "진료안내",
+    "진료시간",
+    "오시는길",
+    "후기",
+    "리뷰",
+    "잡담",
+)
+
+NON_COLUMN_TITLE_HARD_KEYWORDS = (
+    "휴진",
+    "진료시간",
+    "진료일정",
+    "진료안내",
+    "진료 안내",
+    "정상진료",
+    "단축진료",
+    "임시휴진",
+    "오시는길",
+    "오시는 길",
+    "주차안내",
+    "주차 안내",
+    "확장 이전",
+    "채용",
+    "구인",
+    "이벤트",
+    "프로모션",
+    "사은품",
+    "무료체험",
+    "공지사항",
+    "원내소식",
+    "원내 소식",
+    "일상글",
+    "일상기록",
+    "맛집",
+    "여행기",
+)
+
+NON_COLUMN_TITLE_SOFT_KEYWORDS = (
+    "공지",
+    "안내드립니다",
+    "연휴",
+    "명절",
+    "설날",
+    "추석",
+    "크리스마스",
+    "성탄절",
+    "일상",
+    "근황",
+    "감사합니다",
+    "인사드립니다",
+    "새해 복",
+)
+
+MEDICAL_COLUMN_KEYWORDS = (
+    "자율신경",
+    "공황",
+    "불안",
+    "불면",
+    "수면",
+    "어지럼",
+    "현훈",
+    "이석증",
+    "메니에르",
+    "두중감",
+    "틱",
+    "뚜렛",
+    "adhd",
+    "주의력",
+    "과잉행동",
+    "강박",
+    "우울",
+    "다한증",
+    "실신",
+    "미주신경",
+    "대인기피",
+    "사회불안",
+    "이명",
+    "두통",
+    "편두통",
+    "화병",
+    "스트레스",
+    "신경성",
+    "교감신경",
+    "부교감신경",
+    "뇌파",
+    "심박변이도",
+    "hrv",
+    "한방",
+    "한의학",
+    "한의원",
+    "한약",
+    "침치료",
+    "변증",
+    "증상",
+    "치료",
+    "원인",
+    "질환",
+    "장애",
+    "증후군",
+    "건강",
+    "영양제",
+    "마그네슘",
+    "비타민",
+    "진료실",
+    "환자",
+    "검사",
+    "진단",
+)
+
+# 기존 홈페이지 칼럼과 중복 주제 대조용 핵심 질환/주제 맵
+# (주의: '자율신경'/'autonomic'은 다수 칼럼의 보조 설명에 공통 등장하므로
+#  자율신경실조증은 명시적 질환명 기준으로만 매칭해 오탐을 방지함)
+CORE_CLINICAL_TOPIC_MAP = {
+    "dizziness": ("어지럼", "현훈", "이석증", "메니에르", "두중감", "dizziness", "vertigo", "meniere"),
+    "adhd": ("adhd", "주의력결핍", "과잉행동", "초등adhd"),
+    "tic": ("틱장애", "틱증상", "음성틱", "운동틱", "어린이틱", "뚜렛", "tic", "tourette"),
+    "panic": ("공황", "panic"),
+    "insomnia": ("불면", "수면장애", "수면제", "insomnia"),
+    "ocd": ("강박", "침투적", "ocd", "obsessive", "intrusive"),
+    "hyperhidrosis": ("다한증", "수족다한", "손다한증", "발다한증", "hyperhidrosis"),
+    "syncope": ("실신", "미주신경", "syncope"),
+    "social_anxiety": ("대인기피", "사회불안", "social-anxiety"),
+    "depression": ("우울증", "우울감", "depression"),
+    "tinnitus": ("이명", "난청", "tinnitus"),
+    "headache": ("두통", "편두통", "headache", "migraine"),
+    "dysautonomia": ("자율신경실조증", "자율신경실조", "자율신경장애", "dysautonomia"),
+    "anxiety_disorder": ("불안장애", "범불안"),
+}
+
+GENERIC_TITLE_STOPWORDS = {
+    "안양", "평촌", "범계", "시흥", "의왕", "군포", "광명", "안산", "배곧", "은계",
+    "한의원", "해아림", "병원", "치료", "치료법", "치료방법", "원인", "증상", "이유",
+    "방법", "관리", "관리법", "진료", "안내", "평가", "다각적", "한의학", "한의학적",
+    "요인", "심리", "자율신경", "검사", "정상", "대처", "극복", "개선", "해결",
+    "어떻게", "무엇인가요", "할까요", "있나요", "계속", "정말", "우리", "아이", "성인",
+    "어린이", "소아", "초등", "대한", "통한", "필요한", "고려할", "가장", "먼저", "해야",
+}
+
+
+def extract_log_no(url_or_id: str) -> str:
+    """네이버 블로그 URL 또는 logNo 문자열에서 숫자 글 번호(logNo) 추출"""
+    if not url_or_id:
+        return ""
+    raw = str(url_or_id).strip()
+    if re.fullmatch(r"\d{8,}", raw):
+        return raw
+
+    parsed = urlparse(raw)
     qs = parse_qs(parsed.query)
-    qs.pop("pageid", None)
-    normalized_query = urlencode(qs, doseq=True)
-    return urlunparse(parsed._replace(query=normalized_query))
+    if qs.get("logNo"):
+        candidate = qs["logNo"][0].strip()
+        if candidate.isdigit():
+            return candidate
+
+    path_segments = [seg for seg in parsed.path.split("/") if seg]
+    for seg in reversed(path_segments):
+        if re.fullmatch(r"\d{8,}", seg):
+            return seg
+    return ""
+
+
+def normalize_naver_post_url(url: str) -> str:
+    """네이버 블로그 글 URL의 트래킹 파라미터를 제거해 고유 canonical URL로 정규화"""
+    raw = (url or "").strip()
+    if "blog.naver.com" in raw:
+        log_no = extract_log_no(raw)
+        if log_no:
+            return f"https://blog.naver.com/{NAVER_BLOG_ID}/{log_no}"
+    return raw
+
+
+def parse_rss_pubdate(pub_date_str: str) -> str:
+    """RSS pubDate(RFC 2822 등)를 KST 기준 YYYY-MM-DD 문자열로 변환"""
+    raw = (pub_date_str or "").strip()
+    if not raw:
+        return ""
+    try:
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(KST)
+        return dt.strftime("%Y-%m-%d")
+    except Exception:
+        m = re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", raw)
+        if m:
+            y, mo, d = map(int, m.groups())
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+        return ""
+
+
+def clean_html_to_text(html_or_text: str) -> str:
+    """HTML 태그 및 제어문자(\u200b 등)를 제거해 깔끔한 본문 텍스트로 변환"""
+    if not html_or_text:
+        return ""
+    soup = BeautifulSoup(html_or_text, "html.parser")
+    for tag in soup.select("script, style"):
+        tag.decompose()
+    text = soup.get_text("\n", strip=True)
+    text = text.replace("\u200b", "").replace("\xa0", " ")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return "\n".join(lines)
+
+
+def is_medical_column_post(title: str, category: str = "", description: str = "", content: str = ""):
+    """휴진 안내, 진료시간 공지, 이벤트, 일상글 등 비칼럼 글을 제외하고 의학·건강 칼럼 여부 판별"""
+    title_norm = (title or "").strip()
+    title_lower = title_norm.lower()
+    cat_lower = (category or "").strip().lower()
+
+    # 1) 비칼럼 카테고리 제외
+    for kw in NON_COLUMN_CATEGORY_KEYWORDS:
+        if kw in cat_lower:
+            return False, f"비칼럼 카테고리('{category}')"
+
+    # 2) 명백한 비칼럼 제목 키워드 제외 (휴진·진료시간·이벤트·일상 등)
+    for kw in NON_COLUMN_TITLE_HARD_KEYWORDS:
+        if kw in title_lower:
+            return False, f"비칼럼 공지/이벤트/일상 제목 키워드('{kw}')"
+
+    has_title_medical = any(kw in title_lower for kw in MEDICAL_COLUMN_KEYWORDS)
+
+    # 3) 연휴·명절·안내 등 공지성 제목은 의학 키워드가 없으면 제외
+    for kw in NON_COLUMN_TITLE_SOFT_KEYWORDS:
+        if kw in title_lower and not has_title_medical:
+            return False, f"비칼럼 공지/안내성 제목('{kw}')"
+
+    # 4) 제목·요약·본문에 의학/건강 칼럼 관련 핵심어가 최소 1개 이상 있어야 통과
+    combined_lower = f"{title_norm}\n{description or ''}\n{content or ''}".lower()
+    if not any(kw in combined_lower for kw in MEDICAL_COLUMN_KEYWORDS):
+        return False, "의학·건강 칼럼 핵심 키워드 미검출"
+
+    # 5) 본문까지 확보된 경우 지나치게 짧은 단신 공지 제외
+    if content and len(content.strip()) < 150 and not has_title_medical:
+        return False, f"본문 분량 부족({len(content.strip())}자)으로 단신 공지 판단"
+
+    return True, "의학·건강 칼럼 적합"
+
+
+def _extract_clinical_topics(title: str, category: str = "", slug: str = "") -> set:
+    """제목·카테고리·영문 슬러그에서 핵심 질환/주제 그룹 집합을 추출"""
+    topics = set()
+    ko_target = f"{title or ''} {category or ''}".lower()
+    slug_tokens = set(re.findall(r"[a-z0-9]+", (slug or "").lower()))
+
+    for topic_key, keywords in CORE_CLINICAL_TOPIC_MAP.items():
+        for kw in keywords:
+            if kw.isascii():
+                # 영문 키워드는 슬러그 토큰 또는 제목(예: ADHD)에서 매칭
+                if kw in slug_tokens or kw in ko_target:
+                    topics.add(topic_key)
+                    break
+            else:
+                if kw in ko_target:
+                    topics.add(topic_key)
+                    break
+    return topics
+
+
+def _extract_meaningful_keywords(text: str) -> set:
+    """제목 비교용 비일반 한글/영문 핵심 키워드 추출"""
+    tokens = re.findall(r"[가-힣a-zA-Z]{2,}", (text or "").lower())
+    return {t for t in tokens if t not in GENERIC_TITLE_STOPWORDS}
+
+
+def load_existing_columns() -> list:
+    """column/*.html 파일명·제목·카테고리·날짜를 스캔해 중복 발행 대조용 목록 생성"""
+    excluded_files = {"index.html", "template.html"}
+    existing = []
+    if not os.path.isdir(COLUMN_DIR):
+        return existing
+
+    for filename in sorted(os.listdir(COLUMN_DIR)):
+        if not filename.endswith(".html") or filename in excluded_files:
+            continue
+        filepath = os.path.join(COLUMN_DIR, filename)
+        if not os.path.isfile(filepath):
+            continue
+
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                soup = BeautifulSoup(f.read(), "html.parser")
+        except Exception as e:
+            print(f"[기존 칼럼 스캔 경고] {filename} 읽기 실패: {e}")
+            continue
+
+        # 날짜 및 슬러그 파싱
+        date_str = ""
+        slug = os.path.splitext(filename)[0]
+        date_match = re.match(r"^(\d{4}-\d{2}-\d{2})-(.+)\.html$", filename)
+        if date_match:
+            date_str = date_match.group(1)
+            slug = date_match.group(2)
+        else:
+            time_el = soup.select_one("time")
+            if time_el:
+                tm = re.search(r"(\d{4}-\d{2}-\d{2})", time_el.get_text(strip=True))
+                if tm:
+                    date_str = tm.group(1)
+
+        # 제목 파싱
+        h1_el = soup.select_one("main h1") or soup.select_one("h1")
+        if h1_el and h1_el.get_text(" ", strip=True):
+            title = h1_el.get_text(" ", strip=True)
+        elif soup.title and soup.title.get_text(" ", strip=True):
+            title = soup.title.get_text(" ", strip=True).split("|")[0].strip()
+        else:
+            title = slug
+
+        # 카테고리 파싱 (JSON-LD articleSection 우선, 없으면 Breadcrumb)
+        category = ""
+        for ld_script in soup.select('script[type="application/ld+json"]'):
+            try:
+                ld_obj = json.loads(ld_script.string or "")
+                graph = ld_obj.get("@graph") if isinstance(ld_obj, dict) else None
+                if isinstance(graph, list) and graph:
+                    sec = graph[0].get("articleSection")
+                    if sec:
+                        category = str(sec).strip()
+                        break
+            except Exception:
+                pass
+        if not category:
+            bc = soup.select_one('nav[aria-label="Breadcrumb"] span')
+            if bc:
+                category = bc.get_text(" ", strip=True)
+
+        existing.append(
+            {
+                "filename": filename,
+                "date": date_str,
+                "slug": slug,
+                "title": title,
+                "category": category,
+                "topics": _extract_clinical_topics(title, category, slug),
+                "keywords": _extract_meaningful_keywords(title),
+            }
+        )
+
+    return existing
+
+
+def find_duplicate_existing_column(post_date_str: str, post_title: str, existing_columns: list):
+    """기존 column/*.html과 날짜(동일 또는 ±1일 동기화 오차) 및 핵심 주제/키워드가 겹치는지 대조"""
+    if not post_date_str or not existing_columns:
+        return None, ""
+
+    try:
+        post_dt = datetime.date.fromisoformat(post_date_str)
+    except ValueError:
+        return None, ""
+
+    post_topics = _extract_clinical_topics(post_title)
+    post_keywords = _extract_meaningful_keywords(post_title)
+
+    for col in existing_columns:
+        if not col.get("date"):
+            continue
+        try:
+            col_dt = datetime.date.fromisoformat(col["date"])
+        except ValueError:
+            continue
+
+        day_diff = abs((post_dt - col_dt).days)
+        # 같은 날짜 또는 자정·정기 크론 시차(±1일) 범위 내 기존 칼럼과 주제 대조
+        if day_diff > 1:
+            continue
+
+        overlap_topics = post_topics & col["topics"]
+        if overlap_topics:
+            return (
+                col,
+                f"날짜 근접({post_date_str} vs {col['date']}) + 핵심 주제 일치({sorted(overlap_topics)})",
+            )
+
+        overlap_keywords = post_keywords & col["keywords"]
+        if len(overlap_keywords) >= 2:
+            return (
+                col,
+                f"날짜 근접({post_date_str} vs {col['date']}) + 제목 핵심 키워드 일치({sorted(overlap_keywords)})",
+            )
+
+    return None, ""
+
+
+def fetch_naver_blog_rss_items() -> list:
+    """네이버 블로그 RSS 피드에서 <item> 목록(제목·링크·작성일·카테고리·요약·logNo) 추출"""
+    res = requests.get(SOURCE_RSS_URL, headers=REQUEST_HEADERS, timeout=15)
+    res.raise_for_status()
+
+    root = ET.fromstring(res.content)
+    rss_items = []
+    for item in root.findall(".//item"):
+        title = (item.findtext("title") or "").strip()
+        raw_link = (item.findtext("link") or "").strip()
+        pub_date_raw = (item.findtext("pubDate") or "").strip()
+        category = (item.findtext("category") or "").strip()
+        description_raw = item.findtext("description") or ""
+
+        log_no = extract_log_no(raw_link)
+        canonical_url = normalize_naver_post_url(raw_link)
+        pub_date = parse_rss_pubdate(pub_date_raw)
+        description = clean_html_to_text(description_raw)
+
+        rss_items.append(
+            {
+                "title": title,
+                "raw_link": raw_link,
+                "url": canonical_url,
+                "log_no": log_no,
+                "pub_date": pub_date,
+                "pub_date_raw": pub_date_raw,
+                "category": category,
+                "description": description,
+            }
+        )
+
+    return rss_items
 
 
 def fetch_new_anyang_posts(synced_urls):
-    """healim.com/column_news (WordPress KBoard)에서 안양지점 신규 글 목록 추출"""
-    res = requests.get(SOURCE_URL, headers=REQUEST_HEADERS, timeout=15)
-    res.raise_for_status()
-    soup = BeautifulSoup(res.text, "html.parser")
+    """네이버 블로그 RSS에서 대상 기간(MIN_PUBLISH_DATE 이후)·중복·비칼럼 필터를 통과한 신규 글 목록 추출"""
+    rss_items = fetch_naver_blog_rss_items()
+    existing_columns = load_existing_columns()
 
-    normalized_synced = {normalize_post_url(u) for u in synced_urls}
-    seen_urls = set()
-    new_posts = []
+    normalized_synced_urls = {normalize_naver_post_url(u) for u in synced_urls}
+    synced_log_nos = {extract_log_no(u) for u in synced_urls if extract_log_no(u)}
 
-    # KBoard 게시판 목록 행: #kboard-default-list .kboard-list tbody tr
-    rows = soup.select("#kboard-default-list .kboard-list tbody tr") or soup.select(".kboard-list tbody tr")
-    for row in rows:
-        a_tag = row.select_one("td.kboard-list-title > a[href]") or row.select_one("td.kboard-list-title a[href]")
-        if not a_tag:
-            continue
+    seen_keys = set()
+    eligible_posts = []
 
-        href = a_tag.get("href", "")
-        if "mod=document" not in href:
-            continue
-
-        # 작성자(지점명): td.kboard-list-user (예: '안양지점')
-        user_el = row.select_one("td.kboard-list-user")
-        writer = user_el.get_text(" ", strip=True) if user_el else ""
-        if not writer:
-            mobile_user = row.select_one("td.kboard-list-title .kboard-mobile-contents .contents-item")
-            writer = mobile_user.get_text(" ", strip=True) if mobile_user else ""
-
-        # 제목 추출 시 KBoard 'New' 배지 및 댓글 수 span 제외
-        title_el = a_tag.select_one(".kboard-default-cut-strings") or a_tag
-        for badge in title_el.select(".kboard-default-new-notify, .kboard-comments-count"):
-            badge.decompose()
-        title = title_el.get_text(" ", strip=True)
-
-        # 작성자(지점) 기준 안양점 게시글 필터링 (작성자 미표기 시 제목 보조 확인)
-        match_target = writer if writer else title
-        if not any(k in match_target for k in TARGET_BRANCH_KEYWORDS):
-            continue
-
-        full_url = normalize_post_url(urljoin(SOURCE_URL, href))
-        if full_url not in normalized_synced and full_url not in seen_urls:
-            seen_urls.add(full_url)
-            new_posts.append({"title": title, "url": full_url})
-
-    return new_posts
-
-
-def fetch_post_content(url):
-    """healim.com/column_news KBoard 상세 페이지에서 순수 본문 텍스트 추출"""
-    res = requests.get(url, headers=REQUEST_HEADERS, timeout=15)
-    res.raise_for_status()
-    soup = BeautifulSoup(res.text, "html.parser")
-
-    # KBoard 상세 본문 영역: #kboard-default-document .kboard-content .content-view
-    body = (
-        soup.select_one("#kboard-default-document .kboard-content .content-view")
-        or soup.select_one(".kboard-document-wrap .kboard-content .content-view")
-        or soup.select_one(".kboard-content .content-view")
-        or soup.select_one(".kboard-content")
-        or soup.body
+    print(
+        f"[RSS 수집 시작] {SOURCE_RSS_URL} -> 총 {len(rss_items)}건 조회 "
+        f"(대상 기간: {MIN_PUBLISH_DATE} 이후, 1회 최대 처리: {MAX_POSTS_PER_RUN}건)"
     )
-    for tag in body.select("script, style"):
-        tag.decompose()
-    return body.get_text("\n", strip=True)
+
+    for post in rss_items:
+        pub_date = post["pub_date"]
+        log_no = post["log_no"]
+        url = post["url"]
+        title = post["title"]
+
+        # 1) 대상 기간 필터 (MIN_PUBLISH_DATE 이상)
+        if not pub_date or pub_date < MIN_PUBLISH_DATE:
+            continue
+
+        # 2) synced_posts.json 중복 방지 (URL 및 logNo 모두 확인)
+        dedup_key = log_no or url
+        if url in normalized_synced_urls or (log_no and log_no in synced_log_nos) or dedup_key in seen_keys:
+            print(f"[이미 동기화됨 건너뜀] {pub_date} | {title} ({url})")
+            continue
+
+        # 3) 비칼럼 글(휴진·진료시간 공지·이벤트·일상글 등) 제외
+        is_col, reason = is_medical_column_post(
+            title=title,
+            category=post["category"],
+            description=post["description"],
+        )
+        if not is_col:
+            print(f"[비칼럼 글 건너뜀] {pub_date} | {title} -> 사유: {reason}")
+            continue
+
+        # 4) 기존 홈페이지 column/*.html과 날짜·핵심 주제 중복 대조
+        dup_col, dup_reason = find_duplicate_existing_column(pub_date, title, existing_columns)
+        if dup_col is not None:
+            print(
+                f"[기존 칼럼 중복 건너뜀] {pub_date} | {title} "
+                f"-> 기존 '{dup_col['filename']}' ({dup_reason})"
+            )
+            continue
+
+        seen_keys.add(dedup_key)
+        eligible_posts.append(post)
+
+    # 오래된 순으로 정렬해 순차 반영 (최신 글이 index.html 최상단에 배치되도록)
+    eligible_posts.sort(key=lambda p: (p["pub_date"], p["log_no"]))
+
+    if len(eligible_posts) > MAX_POSTS_PER_RUN:
+        print(
+            f"[1회 실행 제한 적용] 신규 후보 {len(eligible_posts)}건 중 "
+            f"상위 {MAX_POSTS_PER_RUN}건만 이번 실행에서 처리합니다."
+        )
+        eligible_posts = eligible_posts[:MAX_POSTS_PER_RUN]
+
+    print(f"[RSS 필터 완료] 최종 처리 대상: {len(eligible_posts)}건")
+    for p in eligible_posts:
+        print(f"  - [{p['pub_date']}] (logNo={p['log_no']}) {p['title']}")
+
+    return eligible_posts
+
+
+def fetch_post_content(post_or_url, fallback_description: str = "") -> str:
+    """네이버 블로그 모바일 페이지(m.blog.naver.com/iakidi6604/{logNo})에서 스마트에디터 본문 전체 추출 (실패 시 RSS description 폴백)"""
+    if isinstance(post_or_url, dict):
+        log_no = post_or_url.get("log_no") or extract_log_no(post_or_url.get("url", ""))
+        fallback_text = post_or_url.get("description", "") or fallback_description
+    else:
+        log_no = extract_log_no(str(post_or_url))
+        fallback_text = fallback_description
+
+    if log_no:
+        mobile_url = MOBILE_POST_URL_TEMPLATE.format(log_no=log_no)
+        try:
+            res = requests.get(mobile_url, headers=MOBILE_REQUEST_HEADERS, timeout=15)
+            res.raise_for_status()
+            soup = BeautifulSoup(res.text, "html.parser")
+
+            body = soup.select_one(".se-main-container") or soup.select_one("#postViewArea")
+            if body:
+                for tag in body.select("script, style"):
+                    tag.decompose()
+                raw_text = body.get_text("\n", strip=True)
+                raw_text = raw_text.replace("\u200b", "").replace("\xa0", " ")
+                lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+                extracted = "\n".join(lines)
+                if len(extracted) >= 50:
+                    print(f"[모바일 본문 추출 성공] {mobile_url} ({len(extracted)}자)")
+                    return extracted
+                print(
+                    f"[모바일 본문 추출 부족] {mobile_url} ({len(extracted)}자) "
+                    f"-> RSS description 폴백 사용"
+                )
+            else:
+                print(
+                    f"[모바일 본문 컨테이너 미검출] {mobile_url} "
+                    f"(.se-main-container/#postViewArea 없음) -> RSS description 폴백 사용"
+                )
+        except Exception as e:
+            print(f"[모바일 본문 추출 실패] {mobile_url} ({e}) -> RSS description 폴백 사용")
+    else:
+        print("[logNo 파싱 실패] 모바일 URL 구성 불가 -> RSS description 폴백 사용")
+
+    return clean_html_to_text(fallback_text)
 
 
 def rewrite_and_upgrade_column(orig_title, orig_content):
@@ -645,10 +1149,17 @@ def rewrite_and_upgrade_column(orig_title, orig_content):
     return data, report
 
 
-def build_column_page(data, report):
-    today = datetime.date.today().isoformat()
-    filename = f"{today}-{re.sub(r'[^a-z0-9-]', '', data['slug'].lower())}.html"
+def build_column_page(data, report, pub_date: str = None, fallback_slug: str = ""):
+    post_date = pub_date or datetime.datetime.now(KST).date().isoformat()
+    clean_slug = re.sub(r"[^a-z0-9-]", "", (data.get("slug") or "").lower()).strip("-")
+    if not clean_slug:
+        clean_slug = fallback_slug or f"column-{int(time.time())}"
+    filename = f"{post_date}-{clean_slug}.html"
     rel_path = f"column/{filename}"
+    if os.path.exists(rel_path):
+        suffix = fallback_slug or str(int(time.time()))[-4:]
+        filename = f"{post_date}-{clean_slug}-{suffix}.html"
+        rel_path = f"column/{filename}"
     canonical_url = f"{SITE_DOMAIN}/{rel_path}"
 
     keywords_val = (report.get("schema_ldjson") or {}).get("keywords") or data["category"]
@@ -664,8 +1175,8 @@ def build_column_page(data, report):
                 "url": canonical_url,
                 "mainEntityOfPage": canonical_url,
                 "image": f"{SITE_DOMAIN}/assets/hero_bg.webp",
-                "datePublished": today,
-                "dateModified": today,
+                "datePublished": post_date,
+                "dateModified": post_date,
                 "articleSection": data["category"],
                 "keywords": keywords_val,
                 "inLanguage": "ko-KR",
@@ -701,7 +1212,7 @@ def build_column_page(data, report):
         tpl.replace("{{TITLE}}", data["title"])
         .replace("{{META_DESCRIPTION}}", data["meta_description"])
         .replace("{{CANONICAL_URL}}", canonical_url)
-        .replace("{{DATE}}", today)
+        .replace("{{DATE}}", post_date)
         .replace("{{CATEGORY}}", data["category"])
         .replace("{{CONTENT_HTML}}", data["content_html"])
         .replace("{{SCHEMA_LDJSON}}", json.dumps(schema_obj, ensure_ascii=False))
@@ -717,7 +1228,7 @@ def build_column_page(data, report):
       <h3><a href="/{rel_path}">{data['title']}</a></h3>
       <p>{data['meta_description']}</p>
       <div class="card-footer">
-        <time>{today}</time>
+        <time>{post_date}</time>
         <a href="/{rel_path}" class="card-more">자세히 보기 →</a>
       </div>
     </article>
@@ -740,7 +1251,7 @@ def build_column_page(data, report):
     if canonical_url not in sitemap:
         new_entry = f"""  <url>
     <loc>{canonical_url}</loc>
-    <lastmod>{today}</lastmod>
+    <lastmod>{post_date}</lastmod>
     <priority>0.8</priority>
   </url>
 </urlset>"""
@@ -879,7 +1390,7 @@ def main():
     new_posts = fetch_new_anyang_posts(synced_urls)
 
     if not new_posts:
-        print("신규 안양지점 칼럼이 없습니다.")
+        print("신규 네이버 블로그 의학 칼럼이 없습니다.")
         if not os.path.exists(RSS_PATH):
             generate_rss_feed()
         return
@@ -887,10 +1398,32 @@ def main():
     created_count = 0
     for post in new_posts:
         try:
-            orig_content = fetch_post_content(post["url"])
+            orig_content = fetch_post_content(post)
+            if not orig_content.strip():
+                print(f"[건너뜀] 본문이 비어 있어 처리할 수 없습니다: {post['url']}")
+                continue
+
+            # 본문 확보 후 비칼럼 여부 2차 최종 점검
+            is_col, reason = is_medical_column_post(
+                title=post["title"],
+                category=post.get("category", ""),
+                description=post.get("description", ""),
+                content=orig_content,
+            )
+            if not is_col:
+                print(f"[비칼럼 2차 건너뜀] {post['pub_date']} | {post['title']} -> 사유: {reason}")
+                continue
+
             upgraded_data, report = rewrite_and_upgrade_column(post["title"], orig_content)
-            build_column_page(upgraded_data, report)
-            synced_urls.append(post["url"])
+            build_column_page(
+                upgraded_data,
+                report,
+                pub_date=post.get("pub_date"),
+                fallback_slug=f"naver-{post['log_no']}" if post.get("log_no") else "",
+            )
+            if post["url"] not in synced_urls:
+                synced_urls.append(post["url"])
+            save_synced_urls(synced_urls)
             created_count += 1
         except Exception as e:
             print(f"[오류] {post['url']}: {e}")

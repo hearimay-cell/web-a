@@ -1,9 +1,9 @@
-name: Sync Anyang Column from Healim
+name: Sync Anyang Column from Naver Blog RSS
 
 on:
   schedule:
-    # 매일 오전 9시(KST, UTC 00:00) 자동 체크 (새 글이 없으면 아무것도 커밋하지 않음)
-    - cron: '0 0 * * *'
+    # 매일 오전 9시, 오후 2시, 오후 7시(KST 기준, UTC 00:00 / 05:00 / 10:00) 자동 체크
+    - cron: '0 0,5,10 * * *'
   workflow_dispatch: # 원할 때 수동 실행 가능
 
 permissions:

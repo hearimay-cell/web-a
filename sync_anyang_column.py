@@ -28,6 +28,8 @@ SITEMAP_PATH = "sitemap.xml"
 RSS_PATH = "rss.xml"
 
 # Gemini API 클라이언트 (환경변수 GEMINI_API_KEY 사용, 지연 초기화 지원)
+# 필요 시 환경변수 PREFERRED_GEMINI_MODELS="모델1,모델2"로 최우선 무료 모델 수동 지정 가능 (미설정 시 자동 정렬)
+PREFERRED_GEMINI_MODELS_ENV = "PREFERRED_GEMINI_MODELS"
 _GENAI_CLIENT = None
 optimizer = PostOptimizer()
 _CACHED_CANDIDATE_MODELS = None
@@ -35,34 +37,43 @@ DEFAULT_MAX_OUTPUT_TOKENS = 8192
 KST = datetime.timezone(datetime.timedelta(hours=9))
 # ============================================
 
-# 제외할 특정 모델명 및 접두사 (404 오류 발생 gemini-2.5-pro 제거)
-EXCLUDED_EXACT_MODELS = {
-    "gemini-2.5-pro",
-}
-
-EXCLUDED_MODEL_PREFIXES = (
-    "gemini-2.5-pro",
-)
-
-# 모델 목록 조회 실패 시 사용할 최신 Flash 안전 폴백 목록
-DEFAULT_FLASH_FALLBACK_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-flash-latest",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
-]
-
-# 텍스트/JSON 생성에 부적합한 특수 모달리티·전용 모델 제외 키워드
+# 유료 전용·비텍스트·구버전·폐기 모델 제외 키워드 (무료 티어 텍스트/JSON 생성 안전 보장)
 EXCLUDED_MODEL_KEYWORDS = (
-    "image",
+    "neon",
+    "carbon",
+    "ultra",
+    "pro",
+    "imagen",
+    "veo",
+    "embedding",
     "tts",
     "audio",
+    "vision",
+    "1.0",
+    "1.5",
+    "exp-image",
+    "image",
     "live",
-    "embedding",
     "robotics",
     "computer-use",
     "customtools",
-    "vision",
+)
+
+# 모델 목록 조회 실패 시 사용할 최신 무료 모델 안전 폴백 목록
+DEFAULT_FREE_FALLBACK_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-2.0-flash",
+]
+
+# 신버전(Gemini 4 등)에서 400 INVALID_ARGUMENT를 유발할 수 있는 선택적 샘플링 파라미터
+OPTIONAL_GENERATION_PARAMS = (
+    "temperature",
+    "top_p",
+    "top_k",
+    "presence_penalty",
+    "frequency_penalty",
 )
 
 # 의료법 제56조(의료광고 심의) 준수 금지 표현 및 고위험 정규식 패턴
@@ -117,14 +128,27 @@ def get_genai_client():
     return _GENAI_CLIENT
 
 
+def is_eligible_free_model(model_name: str) -> bool:
+    """유료 전용·비텍스트·구버전 모델 키워드를 제외하고 무료 텍스트/JSON 생성 후보 여부 판별"""
+    short = (model_name or "").removeprefix("models/").strip().lower()
+    if not short.startswith("gemini-"):
+        return False
+    if any(ex in short for ex in EXCLUDED_MODEL_KEYWORDS):
+        return False
+    return True
+
+
 def _model_rank(model_name: str):
-    """동일 계열 내에서 최신 안정 모델이 높은 우선순위를 갖도록 정렬 키 생성"""
-    short = model_name.removeprefix("models/").lower()
+    """무료 티어 최신 고성능 모델 자동 우선순위 정렬 키 생성
+    1순위: gemini-4 이상 최신 세대 무료 고성능 모델 (예: gemini-4-hydrogen, gemini-5+) — 버전 내림차순
+    2순위: gemini-3 계열 Flash 모델 (예: gemini-3.8-flash, 3.7, 3.6) — 소수점 버전 내림차순
+    3순위: gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-flash-latest -> gemini-2.0-flash
+    """
+    short = (model_name or "").removeprefix("models/").strip().lower()
     m = re.search(r"gemini-(\d+)(?:\.(\d+))?", short)
     major = int(m.group(1)) if m else 0
     minor = int(m.group(2)) if (m and m.group(2)) else 0
 
-    is_latest_alias = 1 if short == "gemini-flash-latest" else 0
     not_lite = 0 if "lite" in short else 1
     if "exp" in short:
         stability = 0
@@ -132,59 +156,118 @@ def _model_rank(model_name: str):
         stability = 1
     else:
         stability = 2
-    is_canonical = 0 if re.search(r"-\d{2,4}", short) else 1
+    is_canonical = 0 if re.search(r"-\d{2,4}$", short) else 1
 
-    return (major, minor, not_lite, stability, is_canonical, is_latest_alias, short)
+    # 세대별 티어 배정
+    if major >= 4:
+        tier = 4
+        eff_major, eff_minor = major, minor
+    elif major == 3 and "flash" in short:
+        tier = 3
+        eff_major, eff_minor = major, minor
+    elif major == 3:
+        tier = 2
+        eff_major, eff_minor = major, minor
+    else:
+        tier = 1
+        # gemini-flash-latest를 2.5-flash-lite와 2.0-flash 사이에 정확히 배치
+        if short == "gemini-flash-latest":
+            eff_major, eff_minor = 2, 4
+        else:
+            eff_major, eff_minor = major, minor
+
+    return (tier, eff_major, eff_minor, not_lite, stability, is_canonical, short)
+
+
+def parse_preferred_models_env(raw_value: str = None) -> list:
+    """환경변수 PREFERRED_GEMINI_MODELS(쉼표 구분)에서 수동 지정 모델 목록 파싱"""
+    raw = os.environ.get(PREFERRED_GEMINI_MODELS_ENV, "") if raw_value is None else raw_value
+    if not raw or not raw.strip():
+        return []
+    result = []
+    for item in raw.split(","):
+        short = item.strip().removeprefix("models/").strip()
+        if not short:
+            continue
+        if not is_eligible_free_model(short):
+            print(
+                f"[모델 수동 지정 제외] '{short}'은(는) 유료 전용 또는 제외 키워드에 해당해 무시합니다."
+            )
+            continue
+        if short not in result:
+            result.append(short)
+    return result
+
+
+def filter_and_rank_free_models(model_names, preferred_models=None) -> list:
+    """모델명 목록에서 유료·비텍스트·구버전 모델을 제외하고 최신 무료 고성능 순으로 정렬"""
+    eligible = []
+    for raw_name in model_names:
+        short = (raw_name or "").removeprefix("models/").strip()
+        if is_eligible_free_model(short):
+            eligible.append(short)
+
+    ranked = sorted(set(eligible), key=_model_rank, reverse=True)
+
+    # 수동 최우선 지정 목록이 있으면 안전 검증 후 맨 앞에 배치 (중복 제거)
+    if preferred_models is None:
+        preferred_list = parse_preferred_models_env()
+    else:
+        preferred_list = []
+        for item in preferred_models:
+            short = (item or "").removeprefix("models/").strip()
+            if short and is_eligible_free_model(short) and short not in preferred_list:
+                preferred_list.append(short)
+
+    if not preferred_list:
+        return ranked
+
+    merged = list(preferred_list)
+    for m in ranked:
+        if m not in merged:
+            merged.append(m)
+    return merged
 
 
 def get_available_models():
-    """현재 API 키로 generateContent가 가능한 최신 Flash 모델을 조회·정렬 (404 발생 gemini-2.5-pro 제외)"""
+    """현재 API 키로 generateContent가 가능한 무료 티어 최신 고성능 모델을 조회·우선순위 정렬"""
     global _CACHED_CANDIDATE_MODELS
     if _CACHED_CANDIDATE_MODELS is not None:
         return _CACHED_CANDIDATE_MODELS
 
-    flash_candidates = []
-    other_candidates = []
+    preferred = parse_preferred_models_env()
+    discovered_names = []
 
     try:
         genai_client = get_genai_client()
         for model in genai_client.models.list():
             raw_name = getattr(model, "name", "") or ""
-            short = raw_name.removeprefix("models/")
-            short_lower = short.lower()
-
-            # generateContent 지원 여부 확인 (google-genai SDK: supported_actions)
-            actions = getattr(model, "supported_actions", None) or []
+            # generateContent 지원 여부 확인 (google-genai SDK: supported_actions / 구형 속성 호환)
+            actions = (
+                getattr(model, "supported_actions", None)
+                or getattr(model, "supported_generation_methods", None)
+                or []
+            )
             if actions and "generateContent" not in actions:
                 continue
-
-            if not short_lower.startswith("gemini-"):
-                continue
-            if short_lower in EXCLUDED_EXACT_MODELS:
-                continue
-            if any(short_lower.startswith(prefix) for prefix in EXCLUDED_MODEL_PREFIXES):
-                continue
-            if any(ex in short_lower for ex in EXCLUDED_MODEL_KEYWORDS):
-                continue
-
-            if "flash" in short_lower:
-                flash_candidates.append(short)
-            elif "pro" not in short_lower:
-                other_candidates.append(short)
+            discovered_names.append(raw_name)
     except Exception as e:
-        print(f"[모델 자동 조회 경고] 모델 목록 조회 실패({e}) -> 기본 Flash 폴백 목록을 사용합니다.")
-        _CACHED_CANDIDATE_MODELS = list(DEFAULT_FLASH_FALLBACK_MODELS)
+        print(f"[모델 자동 조회 경고] 모델 목록 조회 실패({e}) -> 기본 무료 폴백 목록을 사용합니다.")
+        candidates = filter_and_rank_free_models(
+            DEFAULT_FREE_FALLBACK_MODELS, preferred_models=preferred
+        )
+        _CACHED_CANDIDATE_MODELS = candidates or list(DEFAULT_FREE_FALLBACK_MODELS)
         return _CACHED_CANDIDATE_MODELS
 
-    flash_sorted = sorted(set(flash_candidates), key=_model_rank, reverse=True)
-    candidates = flash_sorted
+    candidates = filter_and_rank_free_models(discovered_names, preferred_models=preferred)
     if not candidates:
-        candidates = sorted(set(other_candidates), key=_model_rank, reverse=True)
-    if not candidates:
-        candidates = list(DEFAULT_FLASH_FALLBACK_MODELS)
+        candidates = filter_and_rank_free_models(
+            DEFAULT_FREE_FALLBACK_MODELS, preferred_models=preferred
+        )
 
-    print(f"[모델 자동 조회] Flash 후보: {flash_sorted}")
-    print(f"[모델 자동 선택] 최종 순회 우선순위: {candidates}")
+    if preferred:
+        print(f"[모델 수동 지정] PREFERRED_GEMINI_MODELS 우선 적용: {preferred}")
+    print(f"[모델 자동 선택] 무료 티어 최종 순회 우선순위: {candidates}")
     _CACHED_CANDIDATE_MODELS = candidates
     return _CACHED_CANDIDATE_MODELS
 
@@ -201,11 +284,52 @@ def _parse_json_response(raw_text: str) -> dict:
     return parsed
 
 
-def call_gemini_json(prompt: str, step_label: str, max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS):
-    """최신 Flash 모델 우선순위로 순회 호출하며 404/429/503 등 오류 시 2초 대기 후 자동 폴백"""
+def _is_invalid_argument_error(exc: Exception) -> bool:
+    """Gemini 4 등 신버전 모델에서 파라미터 비호환(400 INVALID_ARGUMENT) 오류인지 판별"""
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    err_upper = str(exc).upper()
+    return code == 400 or "INVALID_ARGUMENT" in err_upper or "400 " in err_upper
+
+
+def _classify_gemini_error(exc: Exception) -> str:
+    """오류 코드별 폴백 사유 분류 (403/404/429/503/400)"""
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    err_upper = str(exc).upper()
+    if code == 403 or "403" in err_upper or "PERMISSION_DENIED" in err_upper:
+        return "403 유료 제한/권한 오류"
+    if code == 404 or "404" in err_upper or "NOT_FOUND" in err_upper:
+        return "404 미지원 모델"
+    if code == 429 or "429" in err_upper or "RESOURCE_EXHAUSTED" in err_upper:
+        return "429 무료 한도 초과"
+    if code == 503 or "503" in err_upper or "UNAVAILABLE" in err_upper:
+        return "503 서버 혼잡"
+    if _is_invalid_argument_error(exc):
+        return "400 INVALID_ARGUMENT(파라미터 비호환)"
+    return "API 호출 오류"
+
+
+def call_gemini_json(
+    prompt: str,
+    step_label: str,
+    max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+    extra_config: dict = None,
+):
+    """무료 티어 최신 고성능 모델 순회 호출
+    - 400 INVALID_ARGUMENT 시 선택 파라미터(temperature/top_p 등) 제거 후 동일 모델 1회 재시도
+    - 403(유료 제한)/404(미지원)/429(한도 초과)/503(서버 혼잡) 등 실패 시 2초 대기 후 다음 무료 모델로 자동 폴백
+    """
     genai_client = get_genai_client()
     candidate_models = get_available_models()
     last_error = None
+
+    base_config = {
+        "response_mime_type": "application/json",
+        "max_output_tokens": max_output_tokens,
+    }
+    if extra_config:
+        for k, v in extra_config.items():
+            if v is not None:
+                base_config[k] = v
 
     for idx, model_name in enumerate(candidate_models):
         try:
@@ -213,29 +337,55 @@ def call_gemini_json(prompt: str, step_label: str, max_output_tokens: int = DEFA
             response = genai_client.models.generate_content(
                 model=model_name,
                 contents=prompt,
-                config={
-                    "response_mime_type": "application/json",
-                    "max_output_tokens": max_output_tokens,
-                },
+                config=dict(base_config),
             )
             data = _parse_json_response(response.text)
             print(f"[{step_label}] 모델 호출 성공 -> 최종 사용 모델: {model_name}")
             return data, model_name
         except Exception as e:
+            # 400 INVALID_ARGUMENT 발생 시 선택 파라미터(temperature, top_p 등) 제거 후 동일 모델 1회 재시도
+            if _is_invalid_argument_error(e):
+                removed_params = [k for k in OPTIONAL_GENERATION_PARAMS if k in base_config]
+                if removed_params:
+                    retry_config = {
+                        k: v for k, v in base_config.items() if k not in OPTIONAL_GENERATION_PARAMS
+                    }
+                else:
+                    # 선택 파라미터가 없었다면 최소 JSON 설정만 남겨 1회 호환 재시도
+                    removed_params = [k for k in base_config if k != "response_mime_type"]
+                    retry_config = {"response_mime_type": "application/json"}
+
+                print(
+                    f"[{step_label}] {model_name} 400 INVALID_ARGUMENT 감지 ({e}) "
+                    f"-> 선택 파라미터({removed_params}) 제거 후 동일 모델로 1회 재시도합니다."
+                )
+                try:
+                    response = genai_client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=retry_config,
+                    )
+                    data = _parse_json_response(response.text)
+                    print(f"[{step_label}] 호환 재시도 성공 -> 최종 사용 모델: {model_name}")
+                    return data, model_name
+                except Exception as retry_err:
+                    e = retry_err
+
             last_error = e
+            err_reason = _classify_gemini_error(e)
             if idx + 1 < len(candidate_models):
                 print(
-                    f"[{step_label}] {model_name} 호출 실패 ({e}) "
-                    f"-> 2초 대기 후 다음 순위 모델로 재시도합니다."
+                    f"[{step_label}] {model_name} 호출 실패 [{err_reason}] ({e}) "
+                    f"-> 2초 대기 후 다음 순위 무료 모델로 폴백합니다."
                 )
                 time.sleep(2)
             else:
                 print(
-                    f"[{step_label}] {model_name} 호출 실패 ({e}) "
-                    f"-> 더 이상 시도할 후보 모델이 없습니다."
+                    f"[{step_label}] {model_name} 호출 실패 [{err_reason}] ({e}) "
+                    f"-> 더 이상 시도할 무료 후보 모델이 없습니다."
                 )
 
-    raise RuntimeError(f"[{step_label}] 사용 가능한 모든 Gemini 모델 호출에 실패했습니다: {last_error}")
+    raise RuntimeError(f"[{step_label}] 사용 가능한 모든 무료 Gemini 모델 호출에 실패했습니다: {last_error}")
 
 
 def audit_editorial_quality(data: dict, report: dict) -> list:

@@ -27,6 +27,7 @@ jobs:
       - name: Run Sync Script
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PREFERRED_GEMINI_MODELS: ${{ vars.PREFERRED_GEMINI_MODELS }}
         run: python sync_anyang_column.py
 
       - name: Commit and Push if changed

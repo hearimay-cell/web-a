@@ -836,14 +836,18 @@
             </div>
           </a>
 
-          <!-- 5. 수면장애 / 불면증 -->
-          <div onclick="openDiseaseModal('insomnia')"
-            class="bg-white rounded-3xl p-8 border border-slate-100 shadow-soft hover:shadow-soft-lg hover:-translate-y-1.5 transition-all duration-300 cursor-pointer group flex flex-col justify-between">
+          <!-- 5. 수면장애 / 불면증 (질환별 전문홈페이지 링크) -->
+          <a href="https://www.healim-insomnia.com/" target="_blank" rel="noopener noreferrer"
+            class="bg-white rounded-3xl p-8 border border-slate-100 shadow-soft hover:shadow-soft-lg hover:-translate-y-1.5 transition-all duration-300 cursor-pointer group flex flex-col justify-between block">
             <div>
-              <div class="mb-4">
+              <div class="mb-4 flex items-center justify-between">
                 <span
                   class="text-xs font-extrabold text-teal-700 uppercase tracking-wider bg-teal-50 px-3 py-1.5 rounded-lg inline-block">CLINIC
                   05</span>
+                <span class="text-[11px] font-bold text-teal-600 flex items-center gap-1">
+                  <span>전문 사이트</span>
+                  <i data-lucide="external-link" class="w-3 h-3"></i>
+                </span>
               </div>
               <h3 class="text-2xl font-bold text-toss-black tracking-tight mb-3 group-hover:text-teal-700 transition">만성
                 불면 & 수면장애</h3>
@@ -853,10 +857,10 @@
             </div>
             <div
               class="pt-5 border-t border-slate-100 flex items-center justify-between text-sm font-bold text-teal-700 group-hover:text-teal-800">
-              <span>상세 인포그래픽 보기</span>
-              <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition"></i>
+              <span>불면증 전문홈페이지 바로가기</span>
+              <i data-lucide="external-link" class="w-4 h-4 group-hover:translate-x-1 transition"></i>
             </div>
-          </div>
+          </a>
 
           <!-- 6. 다한증 -->
           <div onclick="openDiseaseModal('hyperhidrosis')"
@@ -1925,7 +1929,7 @@
               <li><a href="https://healim-tic.com" target="_blank" rel="noopener noreferrer" class="hover:text-teal-700 transition block font-bold text-teal-700 flex items-center gap-1"><span>틱장애</span><i data-lucide="external-link" class="w-3 h-3"></i></a></li>
               <li><a href="https://healim-panic.com/" target="_blank" rel="noopener noreferrer" class="hover:text-teal-700 transition block font-bold text-teal-700 flex items-center gap-1"><span>공황장애</span><i data-lucide="external-link" class="w-3 h-3"></i></a></li>
               <li><a href="https://healim-autonomic.com/" target="_blank" rel="noopener noreferrer" class="hover:text-teal-700 transition block font-bold text-teal-700 flex items-center gap-1"><span>자율신경실조증</span><i data-lucide="external-link" class="w-3 h-3"></i></a></li>
-              <li><a href="javascript:void(0)" onclick="openDiseaseModal('insomnia')" class="hover:text-teal-700 transition block font-medium text-slate-800">불면증</a></li>
+              <li><a href="https://www.healim-insomnia.com/" target="_blank" rel="noopener noreferrer" class="hover:text-teal-700 transition block font-bold text-teal-700 flex items-center gap-1"><span>불면증</span><i data-lucide="external-link" class="w-3 h-3"></i></a></li>
               <li><a href="javascript:void(0)" onclick="openDiseaseModal('adhd')" class="hover:text-teal-700 transition block font-medium text-slate-800">ADHD</a></li>
               <li><a href="javascript:void(0)" onclick="openDiseaseModal('anxiety')" class="hover:text-teal-700 transition block font-medium text-slate-800">불안장애</a></li>
               <li><a href="https://www.healim.com/depression" target="_blank" rel="noopener noreferrer" class="hover:text-teal-700 transition block flex items-center justify-between"><span>우울증</span><i data-lucide="external-link" class="w-3 h-3 text-slate-400"></i></a></li>
@@ -2491,6 +2495,13 @@
           ${type === 'panic' ? `
           <a href="https://healim-panic.com/" target="_blank" rel="noopener noreferrer" class="py-3 px-4 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold rounded-2xl text-xs sm:text-sm transition border border-teal-200 flex items-center justify-center gap-2">
             <span>공황장애특화 공식홈페이지 바로가기</span>
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+          </a>
+          ` : ''}
+
+          ${type === 'insomnia' ? `
+          <a href="https://www.healim-insomnia.com/" target="_blank" rel="noopener noreferrer" class="py-3 px-4 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold rounded-2xl text-xs sm:text-sm transition border border-teal-200 flex items-center justify-center gap-2">
+            <span>불면증특화 공식홈페이지 바로가기</span>
             <i data-lucide="external-link" class="w-4 h-4"></i>
           </a>
           ` : ''}

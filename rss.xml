@@ -5,8 +5,16 @@
     <link>https://hearimay.com/column/</link>
     <description>한방내과 전문의 · 상담심리학 박사 유종민 원장이 전하는 자율신경실조증, 공황장애, 불면증, 틱장애, ADHD 심층 의학 칼럼</description>
     <language>ko</language>
-    <lastBuildDate>Fri, 01 Jan 2027 15:21:12 +0900</lastBuildDate>
+    <lastBuildDate>Sat, 02 Jan 2027 14:46:07 +0900</lastBuildDate>
     <atom:link href="https://hearimay.com/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>수업 중 멍한 초등 ADHD, 크면 나아질까? 원인과 관리 기준</title>
+      <link>https://hearimay.com/column/2027-01-02-elementary-adhd-inattentive-causes-management.html</link>
+      <guid isPermaLink="true">https://hearimay.com/column/2027-01-02-elementary-adhd-inattentive-causes-management.html</guid>
+      <description>조용히 멍한 주의력결핍 우세형 초등 ADHD의 원인과 자율신경·뇌신경 생리학적 기전, HRV·뇌파 보조검사 및 한의학 변증 기반 1:1 맞춤 관리 기준을 안내합니다.</description>
+      <category>ADHD</category>
+      <pubDate>Sat, 02 Jan 2027 09:00:00 +0900</pubDate>
+    </item>
     <item>
       <title>소아 틱장애 증상 양상, 경과 관찰과 치료 선택의 임상적 기준</title>
       <link>https://hearimay.com/column/2027-01-01-pediatric-tic-disorder-clinical-guide.html</link>
@@ -158,14 +166,6 @@
       <description>새 학기 환경 변화 시기 증가하는 아동 틱장애 증상의 원인과 자율신경계·심리적 연관성, 한의학적 변증 치료 체계에 대해 안양 해아림한의원 유종민 대표원장이 심층 해설합니다.</description>
       <category>틱장애</category>
       <pubDate>Thu, 10 Dec 2026 09:00:00 +0900</pubDate>
-    </item>
-    <item>
-      <title>미주신경성 실신 전조증상 원인과 자율신경계 반응 및 관리법</title>
-      <link>https://hearimay.com/column/2026-12-09-vasovagal-syncope-autonomic-response.html</link>
-      <guid isPermaLink="true">https://hearimay.com/column/2026-12-09-vasovagal-syncope-autonomic-response.html</guid>
-      <description>미주신경성 실신 전조증상과 자율신경계 반응 기전을 살펴보고, 한방내과 전문의이자 상담심리학 박사인 유종민 원장이 증상 평가부터 개인별 통합 관리 방향까지 차분하게 설명합니다.</description>
-      <category>자율신경실조증</category>
-      <pubDate>Wed, 09 Dec 2026 09:00:00 +0900</pubDate>
     </item>
   </channel>
 </rss>
